@@ -1,0 +1,486 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define RESOURCE_FILE "resources.dat"
+#define DONATION_FILE "donations.dat"
+#define ALLOCATION_FILE "allocations.dat"
+
+typedef struct {
+    int id;
+    char name[50];
+    char category[30];
+    int quantity;
+    int minimum;
+} Resource;
+
+typedef struct {
+    int id;
+    char donor[50];
+    char resource[50];
+    int quantity;
+} Donation;
+
+typedef struct {
+    int id;
+    char camp[50];
+    char resource[50];
+    int quantity;
+} Allocation;
+
+
+
+void clearInput() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+void pauseScreen() {
+    printf("\nPress Enter to continue...");
+    getchar();
+}
+
+
+
+void addResource() {
+    Resource r;
+    FILE *fp;
+
+    printf("\n========== ADD RESOURCE ==========\n");
+
+    printf("Enter Resource ID: ");
+    scanf("%d", &r.id);
+    clearInput();
+
+    printf("Enter Resource Name: ");
+    fgets(r.name, sizeof(r.name), stdin);
+    r.name[strcspn(r.name, "\n")] = '\0';
+
+    printf("Enter Category: ");
+    fgets(r.category, sizeof(r.category), stdin);
+    r.category[strcspn(r.category, "\n")] = '\0';
+
+    printf("Enter Quantity: ");
+    scanf("%d", &r.quantity);
+
+    printf("Enter Minimum Required Quantity: ");
+    scanf("%d", &r.minimum);
+
+    fp = fopen(RESOURCE_FILE, "ab");
+
+    if (fp == NULL) {
+        printf("Error opening file!\n");
+        return;
+    }
+
+    fwrite(&r, sizeof(Resource), 1, fp);
+    fclose(fp);
+
+    printf("\nResource added successfully!\n");
+}
+
+
+
+void displayResources() {
+    Resource r;
+    FILE *fp = fopen(RESOURCE_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo resources available.\n");
+        return;
+    }
+
+    printf("\n================ RESOURCE INVENTORY ================\n");
+
+    printf("%-5s %-25s %-15s %-10s %-10s\n",
+           "ID", "Resource", "Category", "Quantity", "Minimum");
+
+    printf("-----------------------------------------------------\n");
+
+    while (fread(&r, sizeof(Resource), 1, fp)) {
+        printf("%-5d %-25s %-15s %-10d %-10d\n",
+               r.id,
+               r.name,
+               r.category,
+               r.quantity,
+               r.minimum);
+    }
+
+    fclose(fp);
+}
+
+
+void searchResource() {
+    int id;
+    int found = 0;
+    Resource r;
+
+    FILE *fp = fopen(RESOURCE_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo resources available.\n");
+        return;
+    }
+
+    printf("\nEnter Resource ID: ");
+    scanf("%d", &id);
+
+    while (fread(&r, sizeof(Resource), 1, fp)) {
+
+        if (r.id == id) {
+            printf("\nResource Found!\n");
+            printf("-----------------------------\n");
+            printf("ID       : %d\n", r.id);
+            printf("Name     : %s\n", r.name);
+            printf("Category : %s\n", r.category);
+            printf("Quantity : %d\n", r.quantity);
+            printf("Minimum  : %d\n", r.minimum);
+
+            found = 1;
+            break;
+        }
+    }
+
+    fclose(fp);
+
+    if (!found)
+        printf("\nResource not found.\n");
+}
+
+
+
+void addDonation() {
+    Donation d;
+    FILE *fp;
+
+    printf("\n========== ADD DONATION ==========\n");
+
+    printf("Enter Donation ID: ");
+    scanf("%d", &d.id);
+    clearInput();
+
+    printf("Enter Donor Name: ");
+    fgets(d.donor, sizeof(d.donor), stdin);
+    d.donor[strcspn(d.donor, "\n")] = '\0';
+
+    printf("Enter Resource Name: ");
+    fgets(d.resource, sizeof(d.resource), stdin);
+    d.resource[strcspn(d.resource, "\n")] = '\0';
+
+    printf("Enter Quantity: ");
+    scanf("%d", &d.quantity);
+
+    fp = fopen(DONATION_FILE, "ab");
+
+    if (fp == NULL) {
+        printf("Error opening donation file!\n");
+        return;
+    }
+
+    fwrite(&d, sizeof(Donation), 1, fp);
+    fclose(fp);
+
+    printf("\nDonation recorded successfully!\n");
+
+    
+    fp = fopen(RESOURCE_FILE, "rb+");
+
+    if (fp != NULL) {
+        Resource r;
+        int found = 0;
+
+        while (fread(&r, sizeof(Resource), 1, fp)) {
+
+            if (strcmp(r.name, d.resource) == 0) {
+
+                r.quantity += d.quantity;
+
+                fseek(fp, -sizeof(Resource), SEEK_CUR);
+                fwrite(&r, sizeof(Resource), 1, fp);
+
+                found = 1;
+                break;
+            }
+        }
+
+        fclose(fp);
+
+        if (found)
+            printf("Inventory updated automatically.\n");
+        else
+            printf("Resource not found in inventory.\n");
+    }
+}
+
+
+
+void displayDonations() {
+    Donation d;
+    FILE *fp = fopen(DONATION_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo donations recorded.\n");
+        return;
+    }
+
+    printf("\n================ DONATION RECORDS ================\n");
+
+    while (fread(&d, sizeof(Donation), 1, fp)) {
+
+        printf("\nDonation ID : %d", d.id);
+        printf("\nDonor       : %s", d.donor);
+        printf("\nResource    : %s", d.resource);
+        printf("\nQuantity    : %d\n", d.quantity);
+    }
+
+    fclose(fp);
+}
+
+
+
+void allocateResource() {
+    Allocation a;
+    Resource r;
+    FILE *fp;
+    int found = 0;
+
+    printf("\n========== ALLOCATE RESOURCE ==========\n");
+
+    printf("Enter Allocation ID: ");
+    scanf("%d", &a.id);
+    clearInput();
+
+    printf("Enter Relief Camp Name: ");
+    fgets(a.camp, sizeof(a.camp), stdin);
+    a.camp[strcspn(a.camp, "\n")] = '\0';
+
+    printf("Enter Resource Name: ");
+    fgets(a.resource, sizeof(a.resource), stdin);
+    a.resource[strcspn(a.resource, "\n")] = '\0';
+
+    printf("Enter Quantity: ");
+    scanf("%d", &a.quantity);
+
+    fp = fopen(RESOURCE_FILE, "rb+");
+
+    if (fp == NULL) {
+        printf("Resource database not found.\n");
+        return;
+    }
+
+    while (fread(&r, sizeof(Resource), 1, fp)) {
+
+        if (strcmp(r.name, a.resource) == 0) {
+
+            found = 1;
+
+            if (r.quantity < a.quantity) {
+                printf("\nNot enough resource available!\n");
+                fclose(fp);
+                return;
+            }
+
+            r.quantity -= a.quantity;
+
+            fseek(fp, -sizeof(Resource), SEEK_CUR);
+            fwrite(&r, sizeof(Resource), 1, fp);
+
+            break;
+        }
+    }
+
+    fclose(fp);
+
+    if (!found) {
+        printf("\nResource not found!\n");
+        return;
+    }
+
+    FILE *afp = fopen(ALLOCATION_FILE, "ab");
+
+    if (afp == NULL) {
+        printf("Error saving allocation.\n");
+        return;
+    }
+
+    fwrite(&a, sizeof(Allocation), 1, afp);
+    fclose(afp);
+
+    printf("\nResource allocated successfully to %s!\n", a.camp);
+}
+
+
+
+void displayAllocations() {
+    Allocation a;
+    FILE *fp = fopen(ALLOCATION_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo allocation records found.\n");
+        return;
+    }
+
+    printf("\n================ ALLOCATION RECORDS ================\n");
+
+    while (fread(&a, sizeof(Allocation), 1, fp)) {
+
+        printf("\nAllocation ID : %d", a.id);
+        printf("\nRelief Camp   : %s", a.camp);
+        printf("\nResource      : %s", a.resource);
+        printf("\nQuantity      : %d\n", a.quantity);
+    }
+
+    fclose(fp);
+}
+
+void shortageReport() {
+    Resource r;
+    int shortage = 0;
+
+    FILE *fp = fopen(RESOURCE_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo resource data available.\n");
+        return;
+    }
+
+    printf("\n========== SHORTAGE REPORT ==========\n");
+
+    while (fread(&r, sizeof(Resource), 1, fp)) {
+
+        if (r.quantity < r.minimum) {
+
+            printf("\nResource : %s", r.name);
+            printf("\nCategory : %s", r.category);
+            printf("\nAvailable: %d", r.quantity);
+            printf("\nRequired : %d", r.minimum);
+            printf("\nShortage : %d\n",
+                   r.minimum - r.quantity);
+
+            printf("-----------------------------------\n");
+
+            shortage = 1;
+        }
+    }
+
+    fclose(fp);
+
+    if (!shortage)
+        printf("\nNo resource shortage detected!\n");
+}
+
+
+
+void statistics() {
+    Resource r;
+    int totalResources = 0;
+    int totalQuantity = 0;
+
+    FILE *fp = fopen(RESOURCE_FILE, "rb");
+
+    if (fp == NULL) {
+        printf("\nNo resource data available.\n");
+        return;
+    }
+
+    while (fread(&r, sizeof(Resource), 1, fp)) {
+        totalResources++;
+        totalQuantity += r.quantity;
+    }
+
+    fclose(fp);
+
+    printf("\n========== SYSTEM STATISTICS ==========\n");
+
+    printf("Different Resources : %d\n", totalResources);
+    printf("Total Items         : %d\n", totalQuantity);
+}
+
+
+
+int main() {
+
+    int choice;
+
+    while (1) {
+
+        printf("\n\n");
+        printf("================================================\n");
+        printf("       DISASTER RELIEF RESOURCE MANAGER\n");
+        printf("================================================\n");
+
+        printf("1.  Add Resource\n");
+        printf("2.  Display Resources\n");
+        printf("3.  Search Resource\n");
+        printf("4.  Add Donation\n");
+        printf("5.  Display Donations\n");
+        printf("6.  Allocate Resource\n");
+        printf("7.  Display Allocations\n");
+        printf("8.  Shortage Report\n");
+        printf("9.  System Statistics\n");
+        printf("10. Exit\n");
+
+        printf("================================================\n");
+
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+        clearInput();
+
+        switch (choice) {
+
+            case 1:
+                addResource();
+                pauseScreen();
+                break;
+
+            case 2:
+                displayResources();
+                pauseScreen();
+                break;
+
+            case 3:
+                searchResource();
+                pauseScreen();
+                break;
+
+            case 4:
+                addDonation();
+                pauseScreen();
+                break;
+
+            case 5:
+                displayDonations();
+                pauseScreen();
+                break;
+
+            case 6:
+                allocateResource();
+                pauseScreen();
+                break;
+
+            case 7:
+                displayAllocations();
+                pauseScreen();
+                break;
+
+            case 8:
+                shortageReport();
+                pauseScreen();
+                break;
+
+            case 9:
+                statistics();
+                pauseScreen();
+                break;
+
+            case 10:
+                printf("\nThank you for using the system!\n");
+                return 0;
+
+            default:
+                printf("\nInvalid choice! Try again.\n");
+        }
+    }
+
+    return 0;
+}
